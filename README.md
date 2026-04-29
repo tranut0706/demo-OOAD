@@ -21,7 +21,7 @@ OOAD/
 │       │   │   ├── Calendar.java
 │       │   │   ├── Appointment.java
 │       │   │   ├── Reminder.java
-│       │   │   └── GroupMeeting.java
+│       │   │   └── GroupMeeting.javap
 │       │   ├── repository/          # JPA Repositories (Data Access)
 │       │   ├── service/             # Business Logic Services
 │       │   ├── controller/          # REST API Controllers

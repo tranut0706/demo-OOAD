@@ -24,12 +24,12 @@ public class UserController {
             User user = userService.getUserById(userId);
             if (user == null) {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body("User not found");
+                    .body("Không tìm thấy người dùng");
             }
             return ResponseEntity.ok(user);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body("Error: " + e.getMessage());
+                .body("Lỗi: " + e.getMessage());
         }
     }
 
@@ -43,7 +43,7 @@ public class UserController {
             return ResponseEntity.status(HttpStatus.CREATED).body(newUser);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body("Error: " + e.getMessage());
+                .body("Lỗi: " + e.getMessage());
         }
     }
 
@@ -61,7 +61,7 @@ public class UserController {
             return ResponseEntity.ok(updatedUser);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body("Error: " + e.getMessage());
+                .body("Lỗi: " + e.getMessage());
         }
     }
 
@@ -72,10 +72,10 @@ public class UserController {
     public ResponseEntity<?> deleteUser(@PathVariable String userId) {
         try {
             userService.deleteUser(userId);
-            return ResponseEntity.ok("User deleted successfully");
+            return ResponseEntity.ok("Đã xóa người dùng thành công");
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body("Error: " + e.getMessage());
+                .body("Lỗi: " + e.getMessage());
         }
     }
 }

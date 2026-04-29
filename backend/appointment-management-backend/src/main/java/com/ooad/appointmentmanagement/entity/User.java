@@ -6,6 +6,8 @@ import lombok.NoArgsConstructor;
 
 import javax.persistence.*;
 import java.util.List;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import org.hibernate.annotations.Nationalized;
 
 @Entity
 @Table(name = "users")
@@ -17,12 +19,21 @@ public class User {
     @Column(name = "user_id")
     private String userId;
 
+    @Column(name = "username", unique = true, nullable = false)
+    private String username;
+
+    @Column(name = "password", nullable = false)
+    private String password;
+
+    @Nationalized
     @Column(name = "name", nullable = false)
     private String name;
 
+    @JsonIgnore
     @OneToOne(mappedBy = "user", cascade = CascadeType.ALL)
     private Calendar calendar;
 
+    @JsonIgnore
     @ManyToMany
     @JoinTable(
         name = "group_meeting_participants",

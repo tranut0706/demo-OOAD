@@ -5,6 +5,10 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import javax.persistence.*;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 
 @Entity
@@ -24,29 +28,63 @@ public class Calendar {
     @OneToMany(mappedBy = "calendar", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Appointment> appointments;
 
-    // Method to add appointment to calendar
+    /**
+     * ThemAppointment() - Thêm cuộc hẹn vào lịch
+     * Theo Class Diagram: ThemAppointment(app: Appointment): void
+     */
     public void themAppointment(Appointment appointment) {
         if (this.appointments == null) {
-            this.appointments = new java.util.ArrayList<>();
+            this.appointments = new ArrayList<>();
         }
         appointment.setCalendar(this);
         this.appointments.add(appointment);
     }
 
-    // Method to remove appointment from calendar
+    /**
+     * XoaAppointment() - Xóa cuộc hẹn khỏi lịch
+     * Theo Class Diagram: XoaAppointment(app: Appointment): void
+     */
     public void xoaAppointment(Appointment appointment) {
         if (this.appointments != null) {
             this.appointments.remove(appointment);
         }
     }
 
-    // Method to find appointment by date range for group meetings
-    public Appointment TimAppointment(String startDateTime, String endDateTime) {
-        if (this.appointments == null) {
+    /**
+     * TimAppointmentTrungDot() - Tìm cuộc hẹn trùng thời gian trong khoảng cho trước
+     * Theo Class Diagram: TimAppointmentTrungDot(start: datetime, end: datetime): Appointment
+     * Dùng để checkConflict(time) trong sequence diagram
+     */
+    public Appointment timAppointmentTrungDot(String startDateTime, String endDateTime) {
+        if (this.appointments == null || this.appointments.isEmpty()) {
             return null;
         }
+        // Tạo một appointment tạm để dùng CheckTrung
+        Appointment temp = new Appointment();
+        temp.setStart(startDateTime);
+        temp.setEnd(endDateTime);
+
         return this.appointments.stream()
-            .filter(a -> a.getStart().equals(startDateTime) && a.getEnd().equals(endDateTime))
+            .filter(a -> a.CheckTrung(temp))
+            .findFirst()
+            .orElse(null);
+    }
+
+    /**
+     * TimGroupMeetingPhuhop() - Tìm GroupMeeting phù hợp theo tên và thời lượng
+     * Theo Class Diagram: TimGroupMeetingPhuhop(name: string, duration: Duration): GroupMeeting
+     * Dùng trong flow findGroupMeeting() của sequence diagram
+     */
+    public GroupMeeting timGroupMeetingPhuhop(String name, Duration duration) {
+        if (this.appointments == null || this.appointments.isEmpty()) {
+            return null;
+        }
+        // Tìm trong các cuộc hẹn có GroupMeeting, so sánh name và duration
+        return this.appointments.stream()
+            .filter(a -> a.getGroupMeeting() != null)
+            .filter(a -> a.getName().equalsIgnoreCase(name))
+            .filter(a -> a.getDuration().equals(duration))
+            .map(Appointment::getGroupMeeting)
             .findFirst()
             .orElse(null);
     }

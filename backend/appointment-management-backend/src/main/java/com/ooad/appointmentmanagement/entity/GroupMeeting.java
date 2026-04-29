@@ -20,11 +20,7 @@ public class GroupMeeting {
     private Long id;
 
     @ManyToMany
-    @JoinTable(
-        name = "group_meeting_participants",
-        joinColumns = @JoinColumn(name = "group_meeting_id"),
-        inverseJoinColumns = @JoinColumn(name = "user_id")
-    )
+    @JoinTable(name = "group_meeting_participants", joinColumns = @JoinColumn(name = "group_meeting_id"), inverseJoinColumns = @JoinColumn(name = "user_id"))
     private List<User> participants;
 
     @OneToMany(mappedBy = "groupMeeting", cascade = CascadeType.ALL, orphanRemoval = true)
@@ -46,7 +42,7 @@ public class GroupMeeting {
         if (name == null || name.trim().isEmpty()) {
             return false;
         }
-        
+
         try {
             // Parse duration (expected format: "HH:mm" or total minutes as integer)
             Integer.parseInt(duration);

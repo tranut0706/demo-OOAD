@@ -1,299 +1,346 @@
 -- =====================================================
--- SQL SERVER DATABASE SCHEMA
--- Calendar Management System
+-- CƠ SỞ DỮ LIỆU SQL SERVER
+-- Hệ Thống Quản Lý Lịch Hẹn (Appointment Management)
+-- Theo đúng Class Diagram & Entity Java
 -- =====================================================
 
--- Create Database
--- CREATE DATABASE CalendarDB;
--- USE CalendarDB;
+-- Tạo Cơ sở dữ liệu (bỏ comment nếu chưa có database)
+-- CREATE DATABASE AppointmentDB;
+-- GO
+
+USE AppointmentDB;
+GO
 
 -- =====================================================
--- USERS TABLE
+-- XÓA BẢNG CŨ (nếu có) - Chạy phần này khi cần RESET database
+-- Thứ tự xóa: bảng con trước, bảng cha sau (tránh lỗi khóa ngoại)
 -- =====================================================
-CREATE TABLE Users (
-    user_id BIGINT PRIMARY KEY IDENTITY(1,1),
-    username NVARCHAR(100) NOT NULL UNIQUE,
-    password NVARCHAR(255) NOT NULL,
-    name NVARCHAR(255) NOT NULL,
-    email NVARCHAR(255) NOT NULL UNIQUE,
-    phone_number NVARCHAR(20),
-    notification_enabled BIT DEFAULT 1,
-    notification_type NVARCHAR(50) DEFAULT 'IN_APP',
-    created_at DATETIME DEFAULT GETDATE(),
-    updated_at DATETIME DEFAULT GETDATE()
+IF OBJECT_ID('reminders', 'U') IS NOT NULL DROP TABLE reminders;
+IF OBJECT_ID('group_meeting_participants', 'U') IS NOT NULL DROP TABLE group_meeting_participants;
+IF OBJECT_ID('appointments', 'U') IS NOT NULL DROP TABLE appointments;
+IF OBJECT_ID('group_meetings', 'U') IS NOT NULL DROP TABLE group_meetings;
+IF OBJECT_ID('calendars', 'U') IS NOT NULL DROP TABLE calendars;
+IF OBJECT_ID('users', 'U') IS NOT NULL DROP TABLE users;
+
+-- Xóa Views cũ (nếu có)
+IF OBJECT_ID('v_CuocHenNguoiDung', 'V') IS NOT NULL DROP VIEW v_CuocHenNguoiDung;
+IF OBJECT_ID('v_CuocHenSapToi', 'V') IS NOT NULL DROP VIEW v_CuocHenSapToi;
+IF OBJECT_ID('v_ThanhVienCuocHopNhom', 'V') IS NOT NULL DROP VIEW v_ThanhVienCuocHopNhom;
+IF OBJECT_ID('v_NhacNhoKemCuocHen', 'V') IS NOT NULL DROP VIEW v_NhacNhoKemCuocHen;
+
+-- Xóa Stored Procedures cũ (nếu có)
+IF OBJECT_ID('sp_LayDanhSachCuocHen', 'P') IS NOT NULL DROP PROCEDURE sp_LayDanhSachCuocHen;
+IF OBJECT_ID('sp_LayCuocHenTheoKhoangThoiGian', 'P') IS NOT NULL DROP PROCEDURE sp_LayCuocHenTheoKhoangThoiGian;
+IF OBJECT_ID('sp_KiemTraXungDot', 'P') IS NOT NULL DROP PROCEDURE sp_KiemTraXungDot;
+IF OBJECT_ID('sp_LayCuocHopNhomSapToi', 'P') IS NOT NULL DROP PROCEDURE sp_LayCuocHopNhomSapToi;
+IF OBJECT_ID('sp_LayDanhSachNguoiThamGia', 'P') IS NOT NULL DROP PROCEDURE sp_LayDanhSachNguoiThamGia;
+GO
+
+PRINT N'✅ Đã xóa bảng/view/procedure cũ thành công!'
+GO
+
+-- =====================================================
+-- BẢNG NGƯỜI DÙNG (Users)
+-- Tương ứng Entity: User.java
+-- Thuộc tính theo Class Diagram: UserID, Name
+-- Mở rộng thêm: username, password cho chức năng đăng nhập
+-- =====================================================
+CREATE TABLE users (
+    user_id NVARCHAR(50) PRIMARY KEY,           -- Mã người dùng (VD: USER_abc12345)
+    username NVARCHAR(100) NOT NULL UNIQUE,      -- Tên đăng nhập (duy nhất)
+    password NVARCHAR(255) NOT NULL,             -- Mật khẩu
+    name NVARCHAR(255) NOT NULL                  -- Họ tên đầy đủ (hỗ trợ tiếng Việt Unicode)
 );
 
-CREATE INDEX idx_users_username ON Users(username);
-CREATE INDEX idx_users_email ON Users(email);
+-- Chỉ mục tìm kiếm theo tên đăng nhập
+CREATE INDEX idx_users_username ON users(username);
 
 -- =====================================================
--- CALENDARS TABLE
+-- BẢNG LỊCH (Calendars)
+-- Tương ứng Entity: Calendar.java
+-- Quan hệ: User 1 -- 1 Calendar (Mỗi người dùng có 1 lịch)
+-- Thuộc tính: appointments (danh sách cuộc hẹn, quan hệ OneToMany)
+-- Phương thức: ThemAppointment, XoaAppointment, TimAppointmentTrungDot
 -- =====================================================
-CREATE TABLE Calendars (
-    calendar_id BIGINT PRIMARY KEY IDENTITY(1,1),
-    user_id BIGINT NOT NULL,
-    created_at DATETIME DEFAULT GETDATE(),
-    FOREIGN KEY (user_id) REFERENCES Users(user_id) ON DELETE CASCADE
+CREATE TABLE calendars (
+    id BIGINT PRIMARY KEY IDENTITY(1,1),        -- Mã lịch (tự tăng)
+    user_id NVARCHAR(50) NOT NULL UNIQUE,        -- Khóa ngoại đến bảng người dùng
+    CONSTRAINT FK_calendars_users
+        FOREIGN KEY (user_id) REFERENCES users(user_id)
+        ON DELETE CASCADE                        -- Xóa người dùng thì xóa lịch
 );
 
-CREATE INDEX idx_calendars_user_id ON Calendars(user_id);
-
--- Add calendar_id to Users
-ALTER TABLE Users ADD calendar_id BIGINT;
-ALTER TABLE Users ADD CONSTRAINT FK_Users_Calendar FOREIGN KEY (calendar_id) REFERENCES Calendars(calendar_id);
+-- Chỉ mục tìm kiếm theo người dùng
+CREATE INDEX idx_calendars_user_id ON calendars(user_id);
 
 -- =====================================================
--- APPOINTMENTS TABLE
+-- BẢNG CUỘC HỌP NHÓM (Group Meetings)
+-- Tương ứng Entity: GroupMeeting.java
+-- Thuộc tính theo Class Diagram: participants (danh sách người tham gia)
+-- Phương thức: ThemParticipant, CheckNameandDuration
 -- =====================================================
-CREATE TABLE Appointments (
-    appointment_id BIGINT PRIMARY KEY IDENTITY(1,1),
-    calendar_id BIGINT NOT NULL,
-    name NVARCHAR(255) NOT NULL,
-    location NVARCHAR(255),
-    start_time DATETIME NOT NULL,
-    end_time DATETIME NOT NULL,
-    description NVARCHAR(MAX),
-    is_group_meeting BIT DEFAULT 0,
-    group_meeting_id BIGINT,
-    created_at DATETIME DEFAULT GETDATE(),
-    updated_at DATETIME DEFAULT GETDATE(),
-    FOREIGN KEY (calendar_id) REFERENCES Calendars(calendar_id) ON DELETE CASCADE
+CREATE TABLE group_meetings (
+    id BIGINT PRIMARY KEY IDENTITY(1,1)         -- Mã cuộc họp nhóm (tự tăng)
 );
 
-CREATE INDEX idx_appointments_calendar_id ON Appointments(calendar_id);
-CREATE INDEX idx_appointments_start ON Appointments(start_time);
-CREATE INDEX idx_appointments_end ON Appointments(end_time);
-
 -- =====================================================
--- REMINDERS TABLE
+-- BẢNG CUỘC HẸN (Appointments)
+-- Tương ứng Entity: Appointment.java
+-- Thuộc tính theo Class Diagram:
+--   appointmentID, name, location, start (datetime), end (datetime)
+-- Phương thức: checkValid, getDuration, CheckTrung, ThemReminder
+-- Quan hệ:
+--   Calendar 1 -- 0..* Appointment (Mỗi lịch có nhiều cuộc hẹn)
+--   GroupMeeting 1 -- 0..* Appointment (Mỗi cuộc họp nhóm có nhiều cuộc hẹn)
 -- =====================================================
-CREATE TABLE Reminders (
-    reminder_id BIGINT PRIMARY KEY IDENTITY(1,1),
-    appointment_id BIGINT NOT NULL,
-    reminder_date_time DATETIME NOT NULL,
-    type NVARCHAR(50) NOT NULL, -- FIVE_MIN, FIFTEEN_MIN, THIRTY_MIN, ONE_HOUR, ONE_DAY
-    is_notified BIT DEFAULT 0,
-    created_at DATETIME DEFAULT GETDATE(),
-    FOREIGN KEY (appointment_id) REFERENCES Appointments(appointment_id) ON DELETE CASCADE
+CREATE TABLE appointments (
+    appointment_id NVARCHAR(50) PRIMARY KEY,     -- Mã cuộc hẹn (VD: APP_abc12345)
+    name NVARCHAR(255) NOT NULL,                 -- Tên cuộc hẹn
+    location NVARCHAR(255),                      -- Địa điểm (không bắt buộc)
+    start_time NVARCHAR(50) NOT NULL,            -- Thời gian bắt đầu (định dạng ISO 8601)
+    end_time NVARCHAR(50) NOT NULL,              -- Thời gian kết thúc (định dạng ISO 8601)
+    calendar_id BIGINT NOT NULL,                 -- Khóa ngoại đến bảng lịch
+    group_meeting_id BIGINT,                     -- Khóa ngoại đến bảng cuộc họp nhóm (có thể NULL)
+    CONSTRAINT FK_appointments_calendars
+        FOREIGN KEY (calendar_id) REFERENCES calendars(id)
+        ON DELETE CASCADE,                       -- Xóa lịch thì xóa cuộc hẹn
+    CONSTRAINT FK_appointments_group_meetings
+        FOREIGN KEY (group_meeting_id) REFERENCES group_meetings(id)
 );
 
-CREATE INDEX idx_reminders_appointment_id ON Reminders(appointment_id);
-CREATE INDEX idx_reminders_is_notified ON Reminders(is_notified);
+-- Chỉ mục tìm kiếm theo lịch
+CREATE INDEX idx_appointments_calendar_id ON appointments(calendar_id);
+-- Chỉ mục tìm kiếm theo cuộc họp nhóm
+CREATE INDEX idx_appointments_group_meeting_id ON appointments(group_meeting_id);
+-- Chỉ mục tìm kiếm theo thời gian bắt đầu và kết thúc
+CREATE INDEX idx_appointments_start_end ON appointments(start_time, end_time);
 
 -- =====================================================
--- GROUP_MEETINGS TABLE
+-- BẢNG NHẮC NHỞ (Reminders)
+-- Tương ứng Entity: Reminder.java
+-- Thuộc tính theo Class Diagram:
+--   ReminderID, RemindAt (DateTime), Type (loại nhắc nhở)
+-- Phương thức: checkValid (kiểm tra tính hợp lệ)
+-- Quan hệ: Appointment 1 -- 0..* Reminder
 -- =====================================================
-CREATE TABLE GroupMeetings (
-    meeting_id BIGINT PRIMARY KEY IDENTITY(1,1),
-    title NVARCHAR(255) NOT NULL,
-    description NVARCHAR(MAX),
-    start_time DATETIME NOT NULL,
-    end_time DATETIME NOT NULL,
-    location NVARCHAR(255),
-    meeting_link NVARCHAR(500),
-    meeting_type NVARCHAR(50) NOT NULL, -- VIRTUAL, IN_PERSON, HYBRID
-    created_at DATETIME DEFAULT GETDATE(),
-    updated_at DATETIME DEFAULT GETDATE()
+CREATE TABLE reminders (
+    reminder_id NVARCHAR(50) PRIMARY KEY,        -- Mã nhắc nhở (VD: REM_abc12345)
+    remind_at NVARCHAR(50) NOT NULL,             -- Thời gian nhắc (định dạng ISO 8601)
+    type NVARCHAR(50),                           -- Loại nhắc nhở: NOTIFICATION, EMAIL, SMS
+    appointment_id NVARCHAR(50) NOT NULL,         -- Khóa ngoại đến bảng cuộc hẹn
+    CONSTRAINT FK_reminders_appointments
+        FOREIGN KEY (appointment_id) REFERENCES appointments(appointment_id)
+        ON DELETE CASCADE                        -- Xóa cuộc hẹn thì xóa nhắc nhở
 );
 
-CREATE INDEX idx_group_meetings_start ON GroupMeetings(start_time);
-CREATE INDEX idx_group_meetings_end ON GroupMeetings(end_time);
+-- Chỉ mục tìm kiếm theo cuộc hẹn
+CREATE INDEX idx_reminders_appointment_id ON reminders(appointment_id);
 
 -- =====================================================
--- GROUP_MEETING_PARTICIPANTS TABLE
+-- BẢNG NGƯỜI THAM GIA CUỘC HỌP NHÓM
+-- (Group Meeting Participants - Bảng trung gian ManyToMany)
+-- Quan hệ theo Class Diagram: GroupMeeting 0..* -- 0..* User
 -- =====================================================
-CREATE TABLE GroupMeetingParticipants (
-    participant_id BIGINT PRIMARY KEY IDENTITY(1,1),
-    meeting_id BIGINT NOT NULL,
-    user_id BIGINT NOT NULL,
-    status NVARCHAR(20) DEFAULT 'INVITED', -- INVITED, ACCEPTED, DECLINED, TENTATIVE, NO_RESPONSE
-    role NVARCHAR(20) DEFAULT 'PARTICIPANT', -- ORGANIZER, CO-ORGANIZER, PARTICIPANT
-    created_at DATETIME DEFAULT GETDATE(),
-    response_at DATETIME,
-    FOREIGN KEY (meeting_id) REFERENCES GroupMeetings(meeting_id) ON DELETE CASCADE,
-    FOREIGN KEY (user_id) REFERENCES Users(user_id) ON DELETE CASCADE,
-    UNIQUE (meeting_id, user_id)
+CREATE TABLE group_meeting_participants (
+    group_meeting_id BIGINT NOT NULL,             -- Khóa ngoại đến bảng cuộc họp nhóm
+    user_id NVARCHAR(50) NOT NULL,                -- Khóa ngoại đến bảng người dùng
+    PRIMARY KEY (group_meeting_id, user_id),      -- Khóa chính kết hợp (mỗi cặp duy nhất)
+    CONSTRAINT FK_gmp_group_meetings
+        FOREIGN KEY (group_meeting_id) REFERENCES group_meetings(id)
+        ON DELETE CASCADE,                        -- Xóa cuộc họp thì xóa người tham gia
+    CONSTRAINT FK_gmp_users
+        FOREIGN KEY (user_id) REFERENCES users(user_id)
+        ON DELETE CASCADE                         -- Xóa người dùng thì xóa khỏi nhóm
 );
 
-CREATE INDEX idx_participants_meeting_id ON GroupMeetingParticipants(meeting_id);
-CREATE INDEX idx_participants_user_id ON GroupMeetingParticipants(user_id);
-CREATE INDEX idx_participants_status ON GroupMeetingParticipants(status);
+-- Chỉ mục tìm kiếm theo cuộc họp nhóm
+CREATE INDEX idx_gmp_group_meeting_id ON group_meeting_participants(group_meeting_id);
+-- Chỉ mục tìm kiếm theo người dùng
+CREATE INDEX idx_gmp_user_id ON group_meeting_participants(user_id);
 
 -- =====================================================
--- NOTIFICATION_PREFERENCES TABLE
--- =====================================================
-CREATE TABLE NotificationPreferences (
-    preference_id BIGINT PRIMARY KEY IDENTITY(1,1),
-    user_id BIGINT NOT NULL UNIQUE,
-    appointment_reminder_enabled BIT DEFAULT 1,
-    group_meeting_invite_enabled BIT DEFAULT 1,
-    conflict_detection_enabled BIT DEFAULT 1,
-    notification_sound_enabled BIT DEFAULT 1,
-    email_notification_enabled BIT DEFAULT 0,
-    push_notification_enabled BIT DEFAULT 1,
-    in_app_notification_enabled BIT DEFAULT 1,
-    quiet_hours_start NVARCHAR(10), -- HH:mm format
-    quiet_hours_end NVARCHAR(10), -- HH:mm format
-    created_at DATETIME DEFAULT GETDATE(),
-    updated_at DATETIME DEFAULT GETDATE(),
-    FOREIGN KEY (user_id) REFERENCES Users(user_id) ON DELETE CASCADE
-);
-
-CREATE INDEX idx_notification_prefs_user_id ON NotificationPreferences(user_id);
-
--- =====================================================
--- STORED PROCEDURES
+-- THỦ TỤC LƯU TRỮ (Stored Procedures)
 -- =====================================================
 
--- Get all appointments for a calendar
-CREATE PROCEDURE sp_GetAppointmentsByCalendar
-    @CalendarId BIGINT
+-- Lấy tất cả cuộc hẹn của một lịch
+GO
+CREATE PROCEDURE sp_LayDanhSachCuocHen
+    @MaLich BIGINT
 AS
 BEGIN
-    SELECT * FROM Appointments
-    WHERE calendar_id = @CalendarId
+    SELECT * FROM appointments
+    WHERE calendar_id = @MaLich
     ORDER BY start_time ASC;
 END;
+GO
 
--- Get appointments by date range
-CREATE PROCEDURE sp_GetAppointmentsByDateRange
-    @CalendarId BIGINT,
-    @StartDate DATETIME,
-    @EndDate DATETIME
+-- Lấy cuộc hẹn theo khoảng thời gian
+CREATE PROCEDURE sp_LayCuocHenTheoKhoangThoiGian
+    @MaLich BIGINT,
+    @ThoiGianBatDau NVARCHAR(50),
+    @ThoiGianKetThuc NVARCHAR(50)
 AS
 BEGIN
-    SELECT * FROM Appointments
-    WHERE calendar_id = @CalendarId
-    AND start_time >= @StartDate
-    AND end_time <= @EndDate
+    SELECT * FROM appointments
+    WHERE calendar_id = @MaLich
+    AND start_time >= @ThoiGianBatDau
+    AND end_time <= @ThoiGianKetThuc
     ORDER BY start_time ASC;
 END;
+GO
 
--- Check for appointment conflicts
-CREATE PROCEDURE sp_CheckAppointmentConflict
-    @CalendarId BIGINT,
-    @StartDate DATETIME,
-    @EndDate DATETIME
+-- Kiểm tra xung đột thời gian cuộc hẹn
+-- Tương ứng: CheckTrung() trong Appointment, checkConflict() trong Sequence Diagram
+CREATE PROCEDURE sp_KiemTraXungDot
+    @MaLich BIGINT,
+    @ThoiGianBatDau NVARCHAR(50),
+    @ThoiGianKetThuc NVARCHAR(50)
 AS
 BEGIN
-    SELECT COUNT(*) as ConflictCount FROM Appointments
-    WHERE calendar_id = @CalendarId
+    SELECT COUNT(*) AS SoLuongXungDot FROM appointments
+    WHERE calendar_id = @MaLich
     AND (
-        (start_time < @EndDate AND end_time > @StartDate)
+        (start_time < @ThoiGianKetThuc AND end_time > @ThoiGianBatDau)
     );
 END;
+GO
 
--- Get upcoming group meetings
-CREATE PROCEDURE sp_GetUpcomingGroupMeetings
-    @Days INT = 30
+-- Lấy cuộc họp nhóm sắp tới
+CREATE PROCEDURE sp_LayCuocHopNhomSapToi
+    @SoNgay INT = 30
 AS
 BEGIN
-    SELECT * FROM GroupMeetings
-    WHERE start_time >= GETDATE()
-    AND start_time <= DATEADD(DAY, @Days, GETDATE())
-    ORDER BY start_time ASC;
+    SELECT gm.id AS MaCuocHopNhom,
+           a.name AS TenCuocHop,
+           a.start_time AS ThoiGianBatDau,
+           a.end_time AS ThoiGianKetThuc,
+           a.location AS DiaDiem
+    FROM group_meetings gm
+    JOIN appointments a ON a.group_meeting_id = gm.id
+    WHERE a.start_time >= CONVERT(NVARCHAR(50), GETDATE(), 126)
+    GROUP BY gm.id, a.name, a.start_time, a.end_time, a.location
+    ORDER BY a.start_time ASC;
 END;
+GO
 
--- Get group meeting participants
-CREATE PROCEDURE sp_GetGroupMeetingParticipants
-    @MeetingId BIGINT
+-- Lấy danh sách người tham gia cuộc họp nhóm
+-- Tương ứng: participants trong GroupMeeting
+CREATE PROCEDURE sp_LayDanhSachNguoiThamGia
+    @MaCuocHopNhom BIGINT
 AS
 BEGIN
-    SELECT 
-        p.participant_id,
-        p.meeting_id,
-        p.user_id,
-        u.username,
-        u.name,
-        u.email,
-        p.status,
-        p.role,
-        p.created_at,
-        p.response_at
-    FROM GroupMeetingParticipants p
-    JOIN Users u ON p.user_id = u.user_id
-    WHERE p.meeting_id = @MeetingId
-    ORDER BY p.created_at;
+    SELECT
+        gmp.group_meeting_id AS MaCuocHopNhom,
+        gmp.user_id AS MaNguoiDung,
+        u.username AS TenDangNhap,
+        u.name AS HoTen
+    FROM group_meeting_participants gmp
+    JOIN users u ON gmp.user_id = u.user_id
+    WHERE gmp.group_meeting_id = @MaCuocHopNhom
+    ORDER BY u.name;
 END;
+GO
 
 -- =====================================================
--- VIEWS
+-- KHUNG NHÌN (Views)
 -- =====================================================
 
--- User appointments view
-CREATE VIEW v_UserAppointments AS
-SELECT 
-    u.user_id,
-    u.username,
-    a.appointment_id,
-    a.name as appointment_name,
-    a.location,
-    a.start_time,
-    a.end_time,
-    a.description,
-    a.created_at
-FROM Users u
-JOIN Calendars c ON u.user_id = c.user_id
-JOIN Appointments a ON c.calendar_id = a.calendar_id;
+-- Khung nhìn: Cuộc hẹn của người dùng
+CREATE VIEW v_CuocHenNguoiDung AS
+SELECT
+    u.user_id AS MaNguoiDung,
+    u.username AS TenDangNhap,
+    u.name AS HoTen,
+    a.appointment_id AS MaCuocHen,
+    a.name AS TenCuocHen,
+    a.location AS DiaDiem,
+    a.start_time AS ThoiGianBatDau,
+    a.end_time AS ThoiGianKetThuc
+FROM users u
+JOIN calendars c ON u.user_id = c.user_id
+JOIN appointments a ON c.id = a.calendar_id;
+GO
 
--- Upcoming appointments view
-CREATE VIEW v_UpcomingAppointments AS
-SELECT 
-    a.appointment_id,
-    a.name,
-    a.location,
-    a.start_time,
-    a.end_time,
-    c.user_id,
-    u.username
-FROM Appointments a
-JOIN Calendars c ON a.calendar_id = c.calendar_id
-JOIN Users u ON c.user_id = u.user_id
-WHERE a.start_time >= GETDATE()
-ORDER BY a.start_time;
+-- Khung nhìn: Cuộc hẹn sắp tới
+CREATE VIEW v_CuocHenSapToi AS
+SELECT
+    a.appointment_id AS MaCuocHen,
+    a.name AS TenCuocHen,
+    a.location AS DiaDiem,
+    a.start_time AS ThoiGianBatDau,
+    a.end_time AS ThoiGianKetThuc,
+    c.user_id AS MaNguoiDung,
+    u.username AS TenDangNhap,
+    u.name AS HoTen,
+    CASE
+        WHEN a.group_meeting_id IS NOT NULL THEN N'Họp nhóm'
+        ELSE N'Cá nhân'
+    END AS LoaiCuocHen
+FROM appointments a
+JOIN calendars c ON a.calendar_id = c.id
+JOIN users u ON c.user_id = u.user_id;
+GO
 
--- Group meeting attendees view
-CREATE VIEW v_GroupMeetingAttendees AS
-SELECT 
-    gm.meeting_id,
-    gm.title as meeting_title,
-    gmp.participant_id,
-    gmp.user_id,
-    u.username,
-    u.name,
-    u.email,
-    gmp.status,
-    gmp.role
-FROM GroupMeetings gm
-JOIN GroupMeetingParticipants gmp ON gm.meeting_id = gmp.meeting_id
-JOIN Users u ON gmp.user_id = u.user_id;
+-- Khung nhìn: Thành viên cuộc họp nhóm
+CREATE VIEW v_ThanhVienCuocHopNhom AS
+SELECT
+    gm.id AS MaCuocHopNhom,
+    gmp.user_id AS MaNguoiDung,
+    u.username AS TenDangNhap,
+    u.name AS HoTen
+FROM group_meetings gm
+JOIN group_meeting_participants gmp ON gm.id = gmp.group_meeting_id
+JOIN users u ON gmp.user_id = u.user_id;
+GO
 
--- =====================================================
--- SAMPLE DATA (OPTIONAL)
--- =====================================================
-
--- Insert sample user
-INSERT INTO Users (username, password, name, email, phone_number, notification_enabled, notification_type)
-VALUES ('testuser', 'hashed_password', 'Test User', 'test@example.com', '0123456789', 1, 'IN_APP');
-
--- Insert sample calendar
-INSERT INTO Calendars (user_id)
-SELECT user_id FROM Users WHERE username = 'testuser';
-
--- Update user with calendar_id
-UPDATE Users SET calendar_id = (SELECT calendar_id FROM Calendars WHERE user_id = (SELECT user_id FROM Users WHERE username = 'testuser'))
-WHERE username = 'testuser';
-
--- Insert sample notification preferences
-INSERT INTO NotificationPreferences (
-    user_id, 
-    appointment_reminder_enabled, 
-    group_meeting_invite_enabled,
-    quiet_hours_start,
-    quiet_hours_end
-)
-SELECT user_id, 1, 1, '22:00', '08:00' FROM Users WHERE username = 'testuser';
+-- Khung nhìn: Nhắc nhở kèm thông tin cuộc hẹn
+CREATE VIEW v_NhacNhoKemCuocHen AS
+SELECT
+    r.reminder_id AS MaNhacNho,
+    r.remind_at AS ThoiGianNhac,
+    r.type AS LoaiNhacNho,
+    a.appointment_id AS MaCuocHen,
+    a.name AS TenCuocHen,
+    a.start_time AS ThoiGianBatDau,
+    a.end_time AS ThoiGianKetThuc,
+    c.user_id AS MaNguoiDung
+FROM reminders r
+JOIN appointments a ON r.appointment_id = a.appointment_id
+JOIN calendars c ON a.calendar_id = c.id;
+GO
 
 -- =====================================================
--- END OF SCHEMA
+-- DỮ LIỆU MẪU (Không bắt buộc)
+-- =====================================================
+
+-- Thêm người dùng mẫu
+INSERT INTO users (user_id, username, password, name)
+VALUES ('USER_testuser', 'testuser', 'matkhau123', N'Người Dùng Thử');
+
+-- Thêm lịch cho người dùng mẫu
+INSERT INTO calendars (user_id)
+VALUES ('USER_testuser');
+
+-- Thêm cuộc hẹn mẫu
+INSERT INTO appointments (appointment_id, name, location, start_time, end_time, calendar_id)
+VALUES (
+    'APP_test0001',
+    N'Họp nhóm OOAD',
+    N'Phòng họp A - Tòa nhà chính',
+    '2026-04-30T09:00:00',
+    '2026-04-30T10:30:00',
+    1
+);
+
+-- Thêm nhắc nhở mẫu
+INSERT INTO reminders (reminder_id, remind_at, type, appointment_id)
+VALUES (
+    'REM_test0001',
+    '2026-04-30T08:45:00',
+    'NOTIFICATION',
+    'APP_test0001'
+);
+
+-- =====================================================
+-- KẾT THÚC TẠO CƠ SỞ DỮ LIỆU
 -- =====================================================

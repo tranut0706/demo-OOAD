@@ -1,177 +1,172 @@
-/* Appointment List Styles */
+/* ===== APPOINTMENT LIST STYLES ===== */
+
 .appointment-list {
   width: 100%;
 }
 
 .empty-message {
   text-align: center;
-  color: #999;
+  color: var(--neutral-300);
   padding: 40px 20px;
-  font-size: 1.1rem;
+  font-size: 15px;
 }
 
 .appointments-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 16px;
   animation: fadeIn 0.3s ease-out;
 }
 
 .appointment-card {
-  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
-  border-radius: 10px;
+  background: white;
+  border-radius: var(--radius-lg);
   padding: 20px;
-  border-left: 5px solid #667eea;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
-  transition: all 0.3s ease;
+  border-left: 4px solid var(--primary-400);
+  box-shadow: var(--shadow-sm);
+  transition: all var(--transition-normal);
+  position: relative;
 }
 
 .appointment-card:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+}
+
+/* Group meeting card accent */
+.appointment-card.group-card {
+  border-left-color: var(--success);
+}
+
+.group-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  background: var(--success-light);
+  color: var(--success);
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 700;
+  margin-bottom: 10px;
+  letter-spacing: 0.3px;
 }
 
 .appointment-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  margin-bottom: 15px;
+  margin-bottom: 14px;
 }
 
 .appointment-title {
   margin: 0;
-  color: #333;
-  font-size: 1.3rem;
+  color: var(--neutral-500);
+  font-size: 1.1rem;
   flex: 1;
   font-weight: 700;
+  letter-spacing: -0.3px;
 }
 
 .btn-delete {
   background: none;
   border: none;
-  font-size: 1.5rem;
+  font-size: 1.2rem;
   cursor: pointer;
-  opacity: 0.6;
-  transition: all 0.2s ease;
-  padding: 0;
-  width: 30px;
-  height: 30px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  opacity: 0.4;
+  transition: all var(--transition-fast);
+  padding: 4px;
+  border-radius: var(--radius-sm);
 }
 
 .btn-delete:hover {
   opacity: 1;
-  transform: scale(1.2);
+  background: var(--danger-light);
+  transform: scale(1.1);
 }
 
 .appointment-detail {
   display: flex;
-  margin-bottom: 12px;
-  gap: 10px;
+  align-items: center;
+  margin-bottom: 8px;
+  gap: 8px;
+  font-size: 13px;
 }
 
-.detail-label {
-  font-weight: 600;
-  color: #666;
-  min-width: 80px;
+.detail-icon {
+  font-size: 14px;
+  width: 20px;
+  text-align: center;
 }
 
 .detail-value {
-  color: #333;
+  color: var(--neutral-400);
   flex: 1;
-  word-break: break-word;
 }
 
+.duration-value {
+  font-weight: 600;
+  color: var(--primary-500);
+}
+
+/* === Reminders in card === */
 .reminders-section {
-  margin-top: 15px;
-  padding-top: 15px;
-  border-top: 2px solid rgba(102, 126, 234, 0.2);
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--neutral-100);
 }
 
 .reminders-section h5 {
-  margin: 0 0 10px 0;
-  color: #667eea;
-  font-size: 0.95rem;
+  margin: 0 0 8px 0;
+  color: var(--primary-500);
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .reminders-list {
   list-style: none;
   padding: 0;
   margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .reminder-item {
-  background: white;
-  padding: 8px 10px;
-  border-radius: 5px;
-  margin-bottom: 8px;
-  color: #666;
-  font-size: 0.9rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  padding: 6px 10px;
+  background: var(--primary-50);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+}
+
+.reminder-time {
+  color: var(--neutral-400);
 }
 
 .reminder-type {
-  background-color: #e3f2fd;
-  color: #1976d2;
+  background: var(--primary-100);
+  color: var(--primary-600);
   padding: 2px 8px;
-  border-radius: 3px;
-  font-size: 0.8rem;
-  font-weight: 600;
-}
-
-.appointment-id {
-  margin-top: 15px;
-  padding-top: 15px;
-  border-top: 1px dashed rgba(0, 0, 0, 0.1);
-  color: #999;
-  font-size: 0.85rem;
+  border-radius: var(--radius-full);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
 }
 
 @keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
-/* Responsive Design */
+/* Responsive */
 @media (max-width: 768px) {
   .appointments-grid {
     grid-template-columns: 1fr;
   }
 
   .appointment-card {
-    border-left: 3px solid #667eea;
-    padding: 15px;
-  }
-
-  .appointment-title {
-    font-size: 1.1rem;
-  }
-
-  .appointment-detail {
-    flex-direction: column;
-  }
-
-  .detail-label {
-    min-width: auto;
-  }
-}
-
-@media (max-width: 480px) {
-  .appointment-header {
-    flex-direction: column;
-  }
-
-  .btn-delete {
-    align-self: flex-end;
-    margin-top: 10px;
+    padding: 16px;
   }
 }

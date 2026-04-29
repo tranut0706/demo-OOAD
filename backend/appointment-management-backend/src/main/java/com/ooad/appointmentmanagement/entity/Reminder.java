@@ -10,7 +10,6 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import com.fasterxml.jackson.annotation.JsonIgnore;
 
 @Entity
 @Table(name = "reminders")
@@ -33,21 +32,32 @@ public class Reminder {
     @JsonIgnore
     private Appointment appointment;
 
-    // Method to validate reminder - check if remindAt is before appointment end time
-    public boolean checkValid() {
+    /**
+     * checkValid() - Kiểm tra tính hợp lệ của nhắc nhở
+     * Theo Class Diagram: checkValid(app: Appointment): boolean
+     * Reminder phải nhắc trước khi cuộc hẹn kết thúc
+     */
+    public boolean checkValid(Appointment app) {
         try {
-            if (this.appointment == null) {
+            if (app == null) {
                 return false;
             }
 
             DateTimeFormatter formatter = DateTimeFormatter.ISO_DATE_TIME;
             LocalDateTime remindAtTime = LocalDateTime.parse(this.remindAt, formatter);
-            LocalDateTime appointmentEnd = LocalDateTime.parse(this.appointment.getEnd(), formatter);
+            LocalDateTime appointmentEnd = LocalDateTime.parse(app.getEnd(), formatter);
 
             // Remind time must be before appointment end time
             return remindAtTime.isBefore(appointmentEnd);
         } catch (Exception e) {
             return false;
         }
+    }
+
+    /**
+     * Overload không tham số - dùng appointment đã gắn sẵn
+     */
+    public boolean checkValid() {
+        return checkValid(this.appointment);
     }
 }

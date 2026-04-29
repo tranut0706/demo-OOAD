@@ -5,11 +5,14 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import javax.persistence.*;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import org.hibernate.annotations.Nationalized;
 
 @Entity
 @Table(name = "appointments")
@@ -21,9 +24,11 @@ public class Appointment {
     @Column(name = "appointment_id")
     private String appointmentId;
 
+    @Nationalized
     @Column(name = "name", nullable = false)
     private String name;
 
+    @Nationalized
     @Column(name = "location")
     private String location;
 
@@ -48,13 +53,21 @@ public class Appointment {
     @JoinColumn(name = "group_meeting_id")
     private GroupMeeting groupMeeting;
 
-    // Method to validate appointment - check if end time is after start time
+    // Trả về groupMeetingId cho frontend biết đây có phải group meeting không
+    public Long getGroupMeetingId() {
+        return groupMeeting != null ? groupMeeting.getId() : null;
+    }
+
+    /**
+     * checkValid() - Kiểm tra tính hợp lệ của cuộc hẹn
+     * Theo Class Diagram: checkValid(): boolean
+     */
     public boolean checkValid() {
         try {
             DateTimeFormatter formatter = DateTimeFormatter.ISO_DATE_TIME;
             LocalDateTime startTime = LocalDateTime.parse(this.start, formatter);
             LocalDateTime endTime = LocalDateTime.parse(this.end, formatter);
-            
+
             // End time must be after start time
             return endTime.isAfter(startTime);
         } catch (Exception e) {
@@ -62,7 +75,25 @@ public class Appointment {
         }
     }
 
-    // Method to check if two appointments overlap (conflict)
+    /**
+     * getDuration() - Trả về thời lượng cuộc hẹn
+     * Theo Class Diagram: getDuration(): Duration
+     */
+    public Duration getDuration() {
+        try {
+            DateTimeFormatter formatter = DateTimeFormatter.ISO_DATE_TIME;
+            LocalDateTime startTime = LocalDateTime.parse(this.start, formatter);
+            LocalDateTime endTime = LocalDateTime.parse(this.end, formatter);
+            return Duration.between(startTime, endTime);
+        } catch (Exception e) {
+            return Duration.ZERO;
+        }
+    }
+
+    /**
+     * CheckTrung() - Kiểm tra xung đột thời gian giữa 2 cuộc hẹn
+     * Theo Class Diagram: CheckTrung(other: Appointment): boolean
+     */
     public boolean CheckTrung(Appointment other) {
         try {
             DateTimeFormatter formatter = DateTimeFormatter.ISO_DATE_TIME;
@@ -78,10 +109,13 @@ public class Appointment {
         }
     }
 
-    // Method to add reminder to appointment
+    /**
+     * ThemReminder() - Thêm nhắc nhở cho cuộc hẹn
+     * Theo Class Diagram: ThemReminder(reminder: Reminder): void
+     */
     public void ThemReminder(Reminder reminder) {
         if (this.reminders == null) {
-            this.reminders = new java.util.ArrayList<>();
+            this.reminders = new ArrayList<>();
         }
         reminder.setAppointment(this);
         this.reminders.add(reminder);
